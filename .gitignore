@@ -5,3 +5,4 @@ __pycache__/
 *.db
 *.joblib
 .DS_Store
+transcripts/

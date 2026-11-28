@@ -3,9 +3,10 @@ import datetime as dt
 import numpy as np
 import pandas as pd
 from . import db
-from .sources import prices, news, sec, analysts
-from .nlp import sentiment, events
+from .sources import prices, news, sec, analysts, transcripts
+from .nlp import sentiment, events, transcript
 import re
+import os
 
 EVENT_TYPES = ["deal_ma", "contract_partnership", "guidance", "regulatory_legal",
                "management_change", "dilution", "layoffs"]
@@ -85,6 +86,14 @@ def sec_features(ticker):
     f["board_red_flags"] = red
     return f, filings
 
+def transcript_features(ticker):
+    path = transcripts.latest_file(ticker)
+    if not path:
+        return {}
+    f = transcript.analyze(transcripts.load(path))
+    f["tc_source"] = os.path.basename(path)
+    return f
+
 def build_snapshot(ticker, save=True):
     info = prices.info(ticker)
     f = {"sector": info["sector"], "market_cap": info["market_cap"],
@@ -94,6 +103,7 @@ def build_snapshot(ticker, save=True):
     f.update(nf)
     f.update(sf)
     f.update(analysts.snapshot(ticker))
+    f.update(transcript_features(ticker))
     if save:
         db.save_snapshot(ticker, f)
     return f, arts, filings

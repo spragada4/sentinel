@@ -30,6 +30,14 @@ def report(ticker):
              f.get("insider_buys"), f.get("insider_sells")))
     for line in f.get("an_recent") or []:
         print("  " + line)
+    if f.get("tc_source"):
+        print("\n-- Earnings call (%s) --" % f["tc_source"])
+        print("Prepared remarks: %s | Mgmt in Q&A: %s | Analyst questions: %s | Tone gap (Q&A - prepared): %s"
+              % (fmt(f.get("tc_prepared")), fmt(f.get("tc_qa_mgmt")), fmt(f.get("tc_qa_analysts")), fmt(f.get("tc_gap"))))
+        print("Hedging per 1k words: %.1f | Confidence per 1k words: %.1f | Guidance sentences tone: %s"
+              % (f.get("tc_hedge") or 0, f.get("tc_conf") or 0, fmt(f.get("tc_guidance"))))
+        print("By speaker: %s" % f.get("tc_speakers"))  
+        print("Turns detected: %s | Q&A found: %s" % (f.get("tc_n_turns"), bool(f.get("tc_has_qa"))))  
     print("\nEvent counts in headlines:")
     for k, v in f.items():
         if k.startswith("ev_") and k.endswith("_n") and v:
