@@ -3,17 +3,33 @@ import datetime as dt
 import numpy as np
 import pandas as pd
 from . import db
-from .sources import prices, news, sec
+from .sources import prices, news, sec, analysts
 from .nlp import sentiment, events
+import re
 
 EVENT_TYPES = ["deal_ma", "contract_partnership", "guidance", "regulatory_legal",
                "management_change", "dilution", "layoffs"]
+
+ALIASES = {"GOOGL": ["google"], "GOOG": ["google"], "META": ["facebook", "instagram"],
+           "AMZN": ["amazon"], "BRK-B": ["berkshire"]}
+
+
+def relevant(title, ticker, name):
+    """Keep only headlines that actually mention the company or ticker."""
+    t = title.lower()
+    key = re.split(r"[.,]", name.split()[0])[0].lower()  # 'Amazon.com, Inc.' -> 'amazon'
+    keys = [key] + ALIASES.get(ticker.upper(), [])
+    if any(k in t for k in keys):
+        return True
+    return re.search(r"\b%s\b" % re.escape(ticker.lower()), t) is not None
 
 
 def news_features(ticker, name):
     arts = news.fetch(ticker, name)
     for a in arts:
         a["events"] = events.classify(a["title"])
+        if not relevant(a["title"], ticker, name):
+            a["events"].append("noise")  # off-topic headlines are dropped with the other noise
     clean = [a for a in arts if "noise" not in a["events"]]
     scores = sentiment.score_texts([a["title"] for a in clean])
     for a, s in zip(clean, scores):
@@ -77,6 +93,7 @@ def build_snapshot(ticker, save=True):
     sf, filings = sec_features(ticker)
     f.update(nf)
     f.update(sf)
+    f.update(analysts.snapshot(ticker))
     if save:
         db.save_snapshot(ticker, f)
     return f, arts, filings

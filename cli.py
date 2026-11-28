@@ -22,7 +22,14 @@ def report(ticker):
           % (f.get("board_changes_90d"), fmt(f.get("board_sent")), f.get("board_red_flags")))
     for fi in filings[:8]:
         print("  %s  %-45s %s" % (fi["date"], ", ".join(fi["types"]) or "other", fi.get("snippet", "")[:70]))
-
+        print("\n-- Analysts & insiders --")
+    print("Consensus score: %s (%s analysts) | 30d upgrades: %s, downgrades: %s"
+          % (fmt(f.get("an_score")), f.get("an_n"), f.get("an_upgrades_30d"), f.get("an_downgrades_30d")))
+    print("Price target upside: %s | analyst disagreement: %s | insider buys/sells: %s/%s"
+          % (fmt(f.get("an_target_upside")), fmt(f.get("an_target_dispersion")),
+             f.get("insider_buys"), f.get("insider_sells")))
+    for line in f.get("an_recent") or []:
+        print("  " + line)
     print("\nEvent counts in headlines:")
     for k, v in f.items():
         if k.startswith("ev_") and k.endswith("_n") and v:
