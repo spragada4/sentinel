@@ -3,7 +3,7 @@ import datetime as dt
 import numpy as np
 import pandas as pd
 from . import db
-from .sources import prices, news
+from .sources import prices, news, sec
 from .nlp import sentiment, events
 
 EVENT_TYPES = ["deal_ma", "contract_partnership", "guidance", "regulatory_legal",
@@ -40,13 +40,43 @@ def news_features(ticker, name):
     f["pos_deal_flag"] = int(((ev["events"].isin(["deal_ma", "contract_partnership"])) & (ev["score"] > 0.3)).sum())
     return f, arts
 
+def sec_features(ticker):
+    try:
+        filings = sec.recent_8k(ticker, 90)
+    except Exception as e:
+        print("SEC lookup failed for %s: %s" % (ticker, e))
+        return {}, []
+    types = [t for f in filings for t in f["types"]]
+    f = {
+        "sec_8k_n": len(filings),
+        "board_changes_90d": types.count("board_mgmt_change"),
+        "material_agreements_90d": types.count("material_agreement"),
+        "acquisitions_completed_90d": types.count("acquisition_completed"),
+        "restructuring_90d": types.count("restructuring"),
+        "cyber_90d": types.count("cyber_incident"),
+    }
+    # Board sentiment: FinBERT + red-flag keywords on the text of recent 5.02 filings
+    scores, red = [], 0
+    for fi in [x for x in filings if "5.02" in x["items"]][:5]:
+        try:
+            txt = sec.filing_text(fi["url"], "5.02")
+            scores.append(sentiment.score_long(txt))
+            red += int(bool(events.BOARD_RED_FLAGS.search(txt)))
+            fi["snippet"] = txt[:200]
+        except Exception:
+            pass
+    f["board_sent"] = float(np.mean(scores)) if scores else None
+    f["board_red_flags"] = red
+    return f, filings
 
 def build_snapshot(ticker, save=True):
     info = prices.info(ticker)
     f = {"sector": info["sector"], "market_cap": info["market_cap"],
          "beta": info["beta"], "pe": info["pe"]}
     nf, arts = news_features(ticker, info["name"])
+    sf, filings = sec_features(ticker)
     f.update(nf)
+    f.update(sf)
     if save:
         db.save_snapshot(ticker, f)
-    return f, arts
+    return f, arts, filings

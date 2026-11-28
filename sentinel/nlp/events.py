@@ -22,3 +22,6 @@ _C = {k: re.compile(v, re.I) for k, v in RULES.items()}
 
 def classify(text: str) -> list:
     return [k for k, rx in _C.items() if rx.search(text)]
+
+BOARD_RED_FLAGS = re.compile(
+    r"disagree\w*|resign\w*|terminat\w+|removed|for cause|investigation|misconduct", re.I)
